@@ -108,8 +108,24 @@ jobs:
           cp -r /tmp/kit/android/clang/include/. build/android-llvm/android/lib/clang/19/include/
           ls build/android-llvm/out; ls build/android-llvm/android/lib/clang/19/include | head
 
+      - name: Fix third-party includes for the newer libc++
+        run: |
+          set -e
+          f=thirdparty/XenosRecomp/thirdparty/fmt/include/fmt/format.h
+          grep -q '#include <cstdlib>' "$f" || sed -i '1i #include <cstdlib>' "$f"
+          head -3 "$f"
+
+      - name: XR build cache
+        uses: actions/cache@v4
+        with:
+          path: build/android-xr/out
+          key: xr-990d03b2-ndk30-v1
+
       - name: XenosRecomp for the phone
-        run: tools/android/build_xr.sh 4
+        run: |
+          set -e
+          if [ -f build/android-xr/out/XenosRecomp ]; then echo "cached XenosRecomp"; else tools/android/build_xr.sh 4; fi
+          ls -l build/android-xr/out
 
       - name: Patch build scripts for CI
         run: |
@@ -131,6 +147,14 @@ jobs:
           source ~/android-tools/env.sh
           if [ -f rexglue-sdk/out/install/android-arm64/bin/rexglue ]; then echo "cached SDK"; else tools/android/build_sdk.sh; fi
           ls -l rexglue-sdk/out/install/android-arm64/bin/ rexglue-sdk/out/install/android-arm64/lib | head -20
+
+      - name: Game build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/android
+            build/android-dll
+          key: game-${{ inputs.ref }}-${{ hashFiles('gtav/CMakeLists.txt') }}-ndk30-v1
 
       - name: Build game shell (dll layout)
         run: |
