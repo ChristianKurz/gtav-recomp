@@ -1,0 +1,35 @@
+name: android probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.6.0-linux
+      - name: environment
+        run: |
+          uname -a; nproc; free -g | head -2; df -h / | tail -1
+          echo "ANDROID_HOME=$ANDROID_HOME ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME ANDROID_NDK_LATEST_HOME=$ANDROID_NDK_LATEST_HOME"
+          ls "$ANDROID_HOME" 2>/dev/null
+          ls "$ANDROID_HOME/ndk" 2>/dev/null
+          which cmake ninja java keytool apksigner zipalign || true
+          cmake --version | head -1
+          java -version 2>&1 | head -2
+      - name: sdk packages
+        run: |
+          SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
+          echo "sdkmanager=$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --list 2>/dev/null | grep -E "^\s+(ndk;|build-tools;3[5-9]|platforms;android-3[5-9])" | head -40
+      - name: scripts present
+        run: |
+          git describe --tags --always
+          ls tools/android tools/release | head -50
+          grep -n "versionCode\|versionName" tools/android/app/AndroidManifest.xml || true
+          for p in rexglue-sdk-gtav-linux.patch plume-gtav.patch xenosrecomp-gtav.patch ffmpeg-gtav.patch; do ls -l "$p"; done
