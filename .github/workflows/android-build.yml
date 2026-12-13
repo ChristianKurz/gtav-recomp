@@ -67,16 +67,6 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;36.0.0" >/dev/null
           ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms"
 
-      - name: Save dependency sources
-        if: always()
-        continue-on-error: true
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            rexglue-sdk
-            thirdparty
-          key: deps-f5337cdc-0ce184b1-990d03b2-v1
-
       - name: Dependency sources
         uses: actions/cache@v4
         id: deps
@@ -84,7 +74,7 @@ jobs:
           path: |
             rexglue-sdk
             thirdparty
-          key: deps-f5337cdc-0ce184b1-990d03b2-v1
+          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-v1
 
       - name: Clone and patch dependencies
         run: |
@@ -97,6 +87,17 @@ jobs:
             git -C "$path" submodule update --init --recursive --depth 1 --jobs "$JOBS"
           }
           mkdir -p thirdparty
+          # a cached tree may carry an earlier branch's patches: reset before applying
+          reset_tree() {
+            [ -d "$1/.git" ] || return 0
+            git -C "$1" reset --hard >/dev/null
+            git -C "$1" clean -fd >/dev/null || true
+          }
+          reset_tree rexglue-sdk
+          reset_tree thirdparty/plume
+          reset_tree thirdparty/XenosRecomp
+          git -C rexglue-sdk/thirdparty/FFmpeg reset --hard >/dev/null 2>&1 || true
+          git -C rexglue-sdk/thirdparty/FFmpeg clean -fd >/dev/null 2>&1 || true
           checkout_dependency rexglue/rexglue-sdk f5337cdc947ff6d4c4196737e2c807a48f2a1fc2 rexglue-sdk
           checkout_dependency renderbag/plume 0ce184b19270e49236afbb74052a6b267494b86b thirdparty/plume
           checkout_dependency hedge-dev/XenosRecomp 990d03b28a27b50277ee5d8d942e1c5f873869d1 thirdparty/XenosRecomp
@@ -126,6 +127,16 @@ jobs:
           (cd /tmp && rm -rf kit && mkdir kit && cd kit && unzip -q /tmp/a050/assets/kit.zip 'android/clang/include/*')
           cp -r /tmp/kit/android/clang/include/. build/android-llvm/android/lib/clang/19/include/
           ls build/android-llvm/out; ls build/android-llvm/android/lib/clang/19/include | head
+
+      - name: Save dependency sources
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            rexglue-sdk
+            thirdparty
+          key: deps-${{ hashFiles('rexglue-sdk-gtav-linux.patch','ffmpeg-gtav.patch','plume-gtav.patch','xenosrecomp-gtav.patch') }}-v1
 
       - name: Fix third-party includes for the newer libc++
         run: |
