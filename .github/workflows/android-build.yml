@@ -120,6 +120,9 @@ jobs:
           cp "$L/libdxc_exe.so"             build/android-dxc/out/dxc
           cp "$L/libdxcompiler.so"          build/android-dxc/out/libdxcompiler.so
           chmod +x build/android-llvm/out/clang build/android-llvm/out/lld build/android-dxc/out/dxc
+          mkdir -p build/android-llvm/llvm-project-19.1.5.src/llvm
+          curl -fsSL -o build/android-llvm/llvm-project-19.1.5.src/llvm/LICENSE.TXT \
+            https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.5/llvm/LICENSE.TXT
           (cd /tmp && rm -rf kit && mkdir kit && cd kit && unzip -q /tmp/a050/assets/kit.zip 'android/clang/include/*')
           cp -r /tmp/kit/android/clang/include/. build/android-llvm/android/lib/clang/19/include/
           ls build/android-llvm/out; ls build/android-llvm/android/lib/clang/19/include | head
