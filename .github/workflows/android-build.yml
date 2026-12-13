@@ -111,6 +111,13 @@ jobs:
       - name: XenosRecomp for the phone
         run: tools/android/build_xr.sh 4
 
+      - name: Patch build scripts for CI
+        run: |
+          set -e
+          sed -i 's/-DCMAKE_CXX_STANDARD=23/-DCMAKE_CXX_STANDARD=23 -DCMAKE_CXX_SCAN_FOR_MODULES=OFF/' tools/android/build_sdk.sh
+          sed -i 's/-DCMAKE_BUILD_TYPE=Release/-DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_SCAN_FOR_MODULES=OFF/' tools/android/build_game.sh
+          grep -n "SCAN_FOR_MODULES" tools/android/build_sdk.sh tools/android/build_game.sh
+
       - name: ReXGlue SDK for arm64
         uses: actions/cache@v4
         id: sdkcache
@@ -133,7 +140,7 @@ jobs:
           cmake -S gtav -B build/android-dll -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 -DANDROID_STL=c++_shared \
-            -DCMAKE_BUILD_TYPE=Release -DGTAV_GAME_DLL=ON \
+            -DCMAKE_BUILD_TYPE=Release -DGTAV_GAME_DLL=ON -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
             -DCMAKE_FIND_ROOT_PATH="$PWD/rexglue-sdk/out/install/android-arm64" \
             -Drexglue_DIR="$PWD/rexglue-sdk/out/install/android-arm64/lib/cmake/rexglue" \
             -DSDL3_DIR="$PWD/rexglue-sdk/out/install/android-arm64/lib/cmake/SDL3" \
