@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 330
     env:
       JOBS: "4"
-      NDK27: /usr/local/lib/android/sdk/ndk/27.3.13750724
+      NDK30: /usr/local/lib/android/sdk/ndk/30.0.16248370
       APK050: https://github.com/andrewnakas/gtav-recomp/releases/download/v0.5.0/GTAV.apk
     steps:
       - name: Check out source
@@ -50,7 +50,7 @@ jobs:
           cat > ~/android-tools/env.sh <<EOF
           export ANDROID_HOME=/usr/local/lib/android/sdk
           export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
-          export ANDROID_NDK_HOME=$NDK27
+          export ANDROID_NDK_HOME=$NDK30
           export JAVA_HOME=/usr/lib/jvm/temurin-17-jdk-amd64
           EOF
           cat ~/android-tools/env.sh
