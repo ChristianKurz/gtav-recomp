@@ -35,6 +35,10 @@ on:
         description: Published APK to take clang/lld/dxc from (must be a release APK of this project)
         required: true
         default: https://github.com/andrewnakas/gtav-recomp/releases/download/v0.5.0/GTAV.apk
+      toolchain_apk_sha256:
+        description: SHA-256 of toolchain_apk (must match or the build fails)
+        required: true
+        default: "0856e2fc8cfebc610b1af0ed52d3f3f9fe7ce3180ee8184de58cb6b7adfbe615"
 
 permissions:
   contents: read
@@ -45,6 +49,11 @@ jobs:
     timeout-minutes: 330
     env:
       JOBS: "4"
+      REF: ${{ inputs.ref }}
+      EXTRA_PR: ${{ inputs.extra_pr }}
+      NDK_VERSION: ${{ inputs.ndk }}
+      TOOLCHAIN_APK: ${{ inputs.toolchain_apk }}
+      TOOLCHAIN_APK_SHA256: ${{ inputs.toolchain_apk_sha256 }}
     steps:
       - name: Check out the source
         uses: actions/checkout@v4
@@ -59,7 +68,7 @@ jobs:
           set -e
           git config user.email ci@localhost
           git config user.name ci
-          git fetch --depth 50 origin "pull/${{ inputs.extra_pr }}/head:prhead"
+          git fetch --depth 50 origin "pull/$EXTRA_PR/head:prhead"
           git merge --no-edit prhead
 
       - name: Keystore cache
@@ -72,17 +81,17 @@ jobs:
         run: |
           set -e
           export ANDROID_HOME=/usr/local/lib/android/sdk
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/${{ inputs.ndk }}"
-          [ -d "$ANDROID_NDK_HOME" ] || { echo "NDK ${{ inputs.ndk }} is not on this runner: $ANDROID_NDK_HOME"; exit 1; }
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          [ -d "$ANDROID_NDK_HOME" ] || { echo "NDK $NDK_VERSION is not on this runner: $ANDROID_NDK_HOME"; exit 1; }
           export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "platforms;android-36" "build-tools;36.0.0" >/dev/null
           # The project's scripts source this file for the SDK, NDK and keystore paths.
           mkdir -p ~/android-tools
           cat > ~/android-tools/env.sh <<EOF
-          export ANDROID_HOME=$ANDROID_HOME
-          export ANDROID_SDK_ROOT=$ANDROID_HOME
-          export ANDROID_NDK_HOME=$ANDROID_NDK_HOME
+          export ANDROID_HOME="$ANDROID_HOME"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          export ANDROID_NDK_HOME="$ANDROID_NDK_HOME"
           export PATH="\$PATH:$ANDROID_HOME/cmdline-tools/latest/bin"
           EOF
 
@@ -132,7 +141,8 @@ jobs:
           set -e
           mkdir -p build/android-llvm/out build/android-dxc/out build/android-llvm/android/lib/clang/19/include
           mkdir -p build/android-llvm/llvm-project-19.1.5.src/llvm
-          curl -fL --retry 3 -o "$RUNNER_TEMP/toolchain.apk" "${{ inputs.toolchain_apk }}"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/toolchain.apk" "$TOOLCHAIN_APK"
+          printf '%s  %s\n' "$TOOLCHAIN_APK_SHA256" "$RUNNER_TEMP/toolchain.apk" | sha256sum -c -
           unzip -o -q "$RUNNER_TEMP/toolchain.apk" 'lib/arm64-v8a/*' 'assets/kit.zip' -d "$RUNNER_TEMP/toolchain"
           L="$RUNNER_TEMP/toolchain/lib/arm64-v8a"
           cp "$L/libclang_exe.so"    build/android-llvm/out/clang
@@ -213,7 +223,9 @@ jobs:
           source ~/android-tools/env.sh
           # KEEP_DEBUGGABLE=1: a candidate build, so run-as works for logs and shader caches.
           KEEP_DEBUGGABLE=1 RELEASE=1 tools/android/build_apk.sh
-          cp build/android/apk/gtav-recomp-release.apk "GTAV-candidate-${{ inputs.ref }}.apk"
+          # A ref such as feature/x would make the cp target a directory.
+          SAFE_REF=${REF//\//-}
+          cp build/android/apk/gtav-recomp-release.apk "GTAV-candidate-$SAFE_REF.apk"
           sha256sum GTAV-candidate-*.apk
 
       - uses: actions/upload-artifact@v4
